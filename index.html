@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Robux</title>
+  <!-- SDK de Telegram Mini Apps -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #121212);
+      --card: var(--tg-theme-secondary-bg-color, #1e1e1e);
+      --text: var(--tg-theme-text-color, #f2f2f2);
+      --hint: var(--tg-theme-hint-color, #9aa0a6);
+      --accent: var(--tg-theme-button-color, #00a2ff);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin: 0 0 4px;
+      text-align: center;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--hint);
+      text-align: center;
+      margin: 0 0 18px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      margin-bottom: 8px;
+      color: var(--hint);
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1.05rem;
+      outline: none;
+    }
+
+    input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    .quick-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .result {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+    }
+
+    .row.total {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .muted {
+      color: var(--hint);
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Calculadora de Robux</h1>
+    <p class="subtitle">Estimación en CLP (incl. IVA) y comisión del 30%</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabClp" onclick="cambiarTab('clp')">Robux → CLP</button>
+      <button class="tab-btn" id="tabVender" onclick="cambiarTab('vender')">Vender (30%)</button>
+    </div>
+
+    <!-- Sección 1: Robux a CLP -->
+    <section class="card" id="panelClp">
+      <label for="inputClp">Cantidad de Robux</label>
+      <input type="number" id="inputClp" min="1" placeholder="Ej: 800" oninput="calcularClp()" />
+
+      <div class="quick-row">
+        <button class="chip" onclick="setValor('inputClp', 400, calcularClp)">400</button>
+        <button class="chip" onclick="setValor('inputClp', 800, calcularClp)">800</button>
+        <button class="chip" onclick="setValor('inputClp', 1700, calcularClp)">1.700</button>
+        <button class="chip" onclick="setValor('inputClp', 4500, calcularClp)">4.500</button>
+      </div>
+
+      <div class="result">
+        <div class="row">
+          <span class="muted">Subtotal (USD)</span>
+          <span id="outUsd">$0,00</span>
+        </div>
+        <div class="row">
+          <span class="muted">Base sin IVA (CLP)</span>
+          <span id="outBaseClp">$0</span>
+        </div>
+        <div class="row">
+          <span class="muted">IVA (19%)</span>
+          <span id="outIva">$0</span>
+        </div>
+        <div class="row total">
+          <span>Total estimado</span>
+          <span id="outTotalClp">$0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 2: Comisión 30% -->
+    <section class="card hidden" id="panelVender">
+      <label for="inputVender">Precio de venta / Gamepass (Robux)</label>
+      <input type="number" id="inputVender" min="1" placeholder="Ej: 1000" oninput="calcularVender()" />
+
+      <div class="quick-row">
+        <button class="chip" onclick="setValor('inputVender', 100, calcularVender)">100</button>
+        <button class="chip" onclick="setValor('inputVender', 500, calcularVender)">500</button>
+        <button class="chip" onclick="setValor('inputVender', 1000, calcularVender)">1.000</button>
+        <button class="chip" onclick="setValor('inputVender', 5000, calcularVender)">5.000</button>
+      </div>
+
+      <div class="result">
+        <div class="row">
+          <span class="muted">Comisión Roblox (30%)</span>
+          <span id="outComision">0 R$</span>
+        </div>
+        <div class="row total">
+          <span>Recibes neto (70%)</span>
+          <span id="outNeto">0 R$</span>
+        </div>
+        <div class="row">
+          <span class="muted">Valor neto aprox. (CLP)</span>
+          <span id="outNetoClp">$0</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Ajusta estos valores si cambia el tipo de cambio o tu tasa base
+    const DOLAR_CLP = 1013;
+    const IVA = 0.19;
+    // Referencia base: 800 Robux ≈ 9.99 USD
+    const USD_POR_ROBUX = 9.99 / 800;
+
+    // Inicialización opcional para Telegram Mini App
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    function fmtCLP(n) {
+      return "$" + Math.round(n).toLocaleString("es-CL");
+    }
+
+    function fmtRobux(n) {
+      return Math.round(n).toLocaleString("es-CL") + " R$";
+    }
+
+    function cambiarTab(tab) {
+      const esClp = tab === "clp";
+      document.getElementById("tabClp").classList.toggle("active", esClp);
+      document.getElementById("tabVender").classList.toggle("active", !esClp);
+      document.getElementById("panelClp").classList.toggle("hidden", !esClp);
+      document.getElementById("panelVender").classList.toggle("hidden", esClp);
+    }
+
+    function setValor(inputId, valor, fn) {
+      document.getElementById(inputId).value = valor;
+      fn();
+    }
+
+    function calcularClp() {
+      const rbx = parseFloat(document.getElementById("inputClp").value);
+      if (!rbx || rbx <= 0) {
+        document.getElementById("outUsd").textContent = "$0,00";
+        document.getElementById("outBaseClp").textContent = "$0";
+        document.getElementById("outIva").textContent = "$0";
+        document.getElementById("outTotalClp").textContent = "$0";
+        return;
+      }
+
+      const usd = rbx * USD_POR_ROBUX;
+      const baseClp = usd * DOLAR_CLP;
+      const ivaClp = baseClp * IVA;
+      const totalClp = baseClp + ivaClp;
+
+      document.getElementById("outUsd").textContent =
+        "$" + usd.toFixed(2).replace(".", ",");
+      document.getElementById("outBaseClp").textContent = fmtCLP(baseClp);
+      document.getElementById("outIva").textContent = fmtCLP(ivaClp);
+      document.getElementById("outTotalClp").textContent = fmtCLP(totalClp);
+    }
+
+    function calcularVender() {
+      const rbx = parseFloat(document.getElementById("inputVender").value);
+      if (!rbx || rbx <= 0) {
+        document.getElementById("outComision").textContent = "0 R$";
+        document.getElementById("outNeto").textContent = "0 R$";
+        document.getElementById("outNetoClp").textContent = "$0";
+        return;
+      }
+
+      const neto = Math.floor(rbx * 0.7);
+      const comision = rbx - neto;
+      const netoClp = neto * USD_POR_ROBUX * DOLAR_CLP * (1 + IVA);
+
+      document.getElementById("outComision").textContent = fmtRobux(comision);
+      document.getElementById("outNeto").textContent = fmtRobux(neto);
+      document.getElementById("outNetoClp").textContent = fmtCLP(netoClp);
+    }
+  </script>
+</body>
+</html>
